@@ -1,0 +1,11 @@
+{
+  "tester": {
+    "password": "scrypt:32768:8:1$OyODQmcYaGRU4agn$497e2ba262a3d3f55d3631d7e2817564abb48f81537f06dadac24774f340acc0ce88f909667897320cb040529517b83f19ae3edc83370d40b6518e8bdd0e188a"
+  },
+  "testbot": {
+    "password": "scrypt:32768:8:1$FlSsfFrOIIimn04j$4aac6ad5f1dbf93a897bff6df85609d0e9664286b0a168dee9bc4352efca8a2451a61c81d44e1c06633e70c0e91475c92a9cd0e9803772ae3295e47193536b12"
+  },
+  "okan": {
+    "password": "scrypt:32768:8:1$9207Rl0bE4RisyP5$0e9e75cf8b93e75caab782d284be18a015f2ba71a50e687aae02f32fa214c892fd23086c9a25bec251c20334b0f5915d64bec39bdd366244699445702ced3aa6"
+  }
+}

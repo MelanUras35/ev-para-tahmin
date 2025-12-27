@@ -1,0 +1,9 @@
+flask>=2.0.0
+flask-cors>=3.0.10
+scikit-learn>=1.0
+joblib
+pandas
+gunicorn
+pytest
+requests
+Pillow

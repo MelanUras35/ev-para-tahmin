@@ -1,0 +1,1009 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Home Price Estimator</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <style>
+  :root{--ui-bg:rgba(6,6,10,0.76);--accent:#06b6d4}
+  html,body{height:100%}
+  body{font-family:Inter,system-ui,Segoe UI,Roboto,Arial,Helvetica,sans-serif;min-height:100%;margin:0;background:#000;color:#e6eef8}
+  canvas#bg-canvas{position:fixed;inset:0;z-index:0;display:block}
+  .app{position:relative;z-index:2;max-width:980px;margin:3rem auto;padding:1.6rem;border-radius:14px;background:var(--ui-bg);backdrop-filter:blur(6px);box-shadow:0 12px 40px rgba(0,0,0,0.6)}
+  h1{margin:0 0 6px;font-size:1.9rem;letter-spacing:0.2px}
+  /* animated gradient title */
+  .title-gradient{background:linear-gradient(90deg,#06b6d4,#8b5cf6,#f97316);-webkit-background-clip:text;background-clip:text;color:transparent;animation:slideBg 6s linear infinite}
+  @keyframes slideBg{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
+  .subtitle{margin:0 0 12px;color:#bcd3ee}
+      label{display:block;margin:0.5rem 0 0.2rem}
+  input[type=number]{width:100%;padding:0.5rem;border:1px solid rgba(255,255,255,0.06);border-radius:6px;background:rgba(255,255,255,0.02);color:#e6eef8}
+  button{margin-top:1rem;padding:0.7rem 1rem;border-radius:6px;border:none;background:var(--accent);color:white;cursor:pointer}
+  .result{margin-top:1rem;padding:1rem;background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));border-radius:10px;border:1px solid rgba(255,255,255,0.04)}
+  
+  /* Grid layout for listings */
+  #listings{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;margin-top:1.5rem}
+  
+  .listing-card{display:flex;flex-direction:column;border-radius:8px;overflow:hidden;transition:transform .15s ease,box-shadow .15s ease;border:1px solid rgba(255,255,255,0.1);background:rgba(255,255,255,0.02)}
+  .listing-card:hover{transform:translateY(-4px);box-shadow:0 8px 20px rgba(0,0,0,0.3)}
+  .listing-card-image{width:100%;height:140px;object-fit:cover;background:#1a1a2e;cursor:pointer;position:relative}
+  .listing-card-image:hover{filter:brightness(1.1)}
+  
+  .listing-card-content{padding:10px;flex:1;display:flex;flex-direction:column;justify-content:space-between}
+  .listing-card-title{font-size:13px;font-weight:600;color:#e6eef8;margin:0 0 6px;line-height:1.3;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  .listing-card-price{font-size:14px;font-weight:700;color:#06b6d4;margin:6px 0}
+  .listing-card-specs{font-size:12px;color:#a8b5d1;margin:4px 0;display:flex;gap:4px}
+  .listing-card-specs span{white-space:nowrap}
+  .listing-card-specs span:not(:last-child)::after{content:' •';margin:0 4px}
+  .listing-card-badges{display:flex;gap:4px;flex-wrap:wrap;margin:6px 0}
+  .listing-badge{font-size:11px;padding:2px 6px;border-radius:3px;background:#4caf50;color:white}
+  .listing-badge.furnished{background:#ff9800}
+  .listing-card-desc{font-size:12px;color:#999;margin:6px 0;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  .listing-card-features{font-size:11px;color:#777;margin:4px 0;line-height:1.4}
+  .listing-card-btn{display:inline-block;margin-top:8px;background:#06b6d4;color:white;padding:6px 10px;border-radius:6px;text-decoration:none;font-size:12px;text-align:center;border:none;cursor:pointer;transition:background .15s}
+  .listing-card-btn:hover{background:#0891b2}
+  /* modal gallery */
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,0.85);display:flex;align-items:center;justify-content:center;z-index:10000;opacity:0;pointer-events:none;transition:opacity .18s ease}
+  .modal.open{opacity:1;pointer-events:auto}
+  .modal .frame{max-width:90%;max-height:85%;display:flex;align-items:center;justify-content:center}
+  .modal img{max-width:100%;max-height:85vh;border-radius:8px;box-shadow:0 20px 50px rgba(2,6,23,0.6)}
+  .modal .close{position:absolute;top:20px;right:24px;color:white;font-size:28px;background:transparent;border:none}
+      @media(max-width:700px){.app{margin:1rem;padding:1rem}}
+      /* UI improvements: preview items, toasts */
+      .preview-item{width:80px;height:90px;background:transparent;border-radius:6px;position:relative;overflow:hidden;border:1px solid rgba(255,255,255,0.04);display:flex;flex-direction:column;align-items:center}
+      .preview-item img{width:80px;height:60px;object-fit:cover}
+      .preview-remove{position:absolute;top:4px;right:4px;background:rgba(0,0,0,0.6);color:#fff;border-radius:50%;width:20px;height:20px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:12px}
+      .preview-progress{height:6px;background:#222;width:100%;margin-top:6px;border-radius:4px;overflow:hidden}
+      .preview-progress > div{height:100%;background:#06b6d4;width:0%}
+      #toast{position:fixed;right:18px;top:18px;z-index:20000;display:none;padding:10px 14px;border-radius:8px;background:#062c33;color:#dff;box-shadow:0 6px 20px rgba(0,0,0,0.4)}
+    </style>
+  </head>
+  <body>
+    <!-- Animated background canvas -->
+    <canvas id="bg-canvas" aria-hidden="true"></canvas>
+
+  <div class="app">
+  <h1><span class="title-gradient">Home Price Estimator</span></h1>
+    <div style="display:flex;gap:8px;align-items:center;margin-top:8px;margin-bottom:6px">
+    <button id="btn-login" style="background:#333;color:#fff;padding:6px 10px;border-radius:6px;border:none;cursor:pointer">Login / Register</button>
+    <button id="btn-logout" style="display:none;background:#e74c3c;color:#fff;padding:6px 10px;border-radius:6px;border:none;cursor:pointer">Logout</button>
+    <button id="btn-my-listings" style="display:none;background:#8b5cf6;color:#fff;padding:6px 10px;border-radius:6px;border:none;cursor:pointer">My Listings</button>
+    <button id="btn-add-listing" style="display:none;background:#06b6d4;color:#012;padding:6px 10px;border-radius:6px;border:none;cursor:pointer">Add Listing</button>
+  </div>
+  <p class="subtitle">Enter features, see sample listings, and get a price range estimate.</p>
+  <p id="rotator" style="margin-top:6px;color:#2b6cb0;font-weight:600"></p>
+
+    <label>Area (m²)</label>
+    <input id="area" type="number" value="80" />
+
+    <label>Bedrooms</label>
+    <input id="beds" type="number" value="2" />
+
+    <label>Bathrooms</label>
+    <input id="baths" type="number" value="1" />
+
+    <label>Location score (0-10)</label>
+    <input id="loc" type="number" value="5" min="0" max="10" />
+
+    <button id="predict">Estimate</button>
+  <button id="search_listings" style="margin-left:8px">Show matching listings</button>
+
+  <!-- Property Type Toggle -->
+  <div style="margin-top:1rem;display:flex;gap:8px;align-items:center">
+    <label style="font-weight:600;color:#06b6d4;margin:0">Property Type:</label>
+    <button id="type_buy" style="background:#06b6d4;color:white;border:none;padding:8px 16px;border-radius:6px;cursor:pointer;font-weight:600">Buy</button>
+    <button id="type_rent" style="background:rgba(255,255,255,0.1);color:#e6eef8;border:none;padding:8px 16px;border-radius:6px;cursor:pointer;font-weight:600">Rent</button>
+  </div>
+
+  <!-- Filter section - Buy -->
+  <div id="filter_buy" style="margin-top:1.2rem;padding:12px;background:rgba(255,255,255,0.05);border-radius:8px;border:1px solid rgba(255,255,255,0.08)">
+    <h3 style="margin:0 0 10px;font-size:1rem;color:#06b6d4">Filter - Buy Properties</h3>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px">
+      <div>
+        <label style="font-size:13px">Max Price ($)</label>
+        <input id="filter_price_max_buy" type="number" value="1000000" style="width:100%;padding:0.4rem;border:1px solid rgba(255,255,255,0.1);border-radius:4px;background:rgba(255,255,255,0.02);color:#e6eef8;font-size:13px" />
+      </div>
+      <div>
+        <label style="font-size:13px">Min Price ($)</label>
+        <input id="filter_price_min_buy" type="number" value="0" min="0" style="width:100%;padding:0.4rem;border:1px solid rgba(255,255,255,0.1);border-radius:4px;background:rgba(255,255,255,0.02);color:#e6eef8;font-size:13px" />
+      </div>
+      <div>
+        <label style="font-size:13px">Min Bedrooms</label>
+        <input id="filter_beds_min" type="number" value="2" min="0" style="width:100%;padding:0.4rem;border:1px solid rgba(255,255,255,0.1);border-radius:4px;background:rgba(255,255,255,0.02);color:#e6eef8;font-size:13px" />
+      </div>
+      <div>
+        <label style="font-size:13px">Min Bathrooms</label>
+        <input id="filter_baths_min" type="number" value="2" min="0" style="width:100%;padding:0.4rem;border:1px solid rgba(255,255,255,0.1);border-radius:4px;background:rgba(255,255,255,0.02);color:#e6eef8;font-size:13px" />
+      </div>
+      <div>
+        <label style="font-size:13px">Min Area (m²)</label>
+        <input id="filter_area_min" type="number" value="0" min="0" style="width:100%;padding:0.4rem;border:1px solid rgba(255,255,255,0.1);border-radius:4px;background:rgba(255,255,255,0.02);color:#e6eef8;font-size:13px" />
+      </div>
+      <div style="display:flex;align-items:flex-end;gap:8px">
+        <label style="font-size:13px;flex:1">
+          <input id="filter_pets" type="checkbox" /> Pets allowed
+        </label>
+      </div>
+      <div style="display:flex;align-items:flex-end;gap:8px">
+        <label style="font-size:13px;flex:1">
+          <input id="filter_furnished" type="checkbox" /> Furnished
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <!-- Filter section - Rent -->
+  <div id="filter_rent" style="margin-top:1.2rem;padding:12px;background:rgba(255,255,255,0.05);border-radius:8px;border:1px solid rgba(255,255,255,0.08);display:none">
+    <h3 style="margin:0 0 10px;font-size:1rem;color:#06b6d4">Filter - Rental Properties</h3>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px">
+      <div>
+        <label style="font-size:13px">Max Monthly Rent ($)</label>
+        <input id="filter_rent_max" type="number" value="1000" style="width:100%;padding:0.4rem;border:1px solid rgba(255,255,255,0.1);border-radius:4px;background:rgba(255,255,255,0.02);color:#e6eef8;font-size:13px" />
+      </div>
+      <div>
+        <label style="font-size:13px">Min Monthly Rent ($)</label>
+        <input id="filter_rent_min" type="number" value="500" min="0" style="width:100%;padding:0.4rem;border:1px solid rgba(255,255,255,0.1);border-radius:4px;background:rgba(255,255,255,0.02);color:#e6eef8;font-size:13px" />
+      </div>
+      <div>
+        <label style="font-size:13px">Min Bedrooms</label>
+        <input id="filter_beds_min_rent" type="number" value="1" min="0" style="width:100%;padding:0.4rem;border:1px solid rgba(255,255,255,0.1);border-radius:4px;background:rgba(255,255,255,0.02);color:#e6eef8;font-size:13px" />
+      </div>
+      <div>
+        <label style="font-size:13px">Min Bathrooms</label>
+        <input id="filter_baths_min_rent" type="number" value="1" min="0" style="width:100%;padding:0.4rem;border:1px solid rgba(255,255,255,0.1);border-radius:4px;background:rgba(255,255,255,0.02);color:#e6eef8;font-size:13px" />
+      </div>
+      <div>
+        <label style="font-size:13px">Min Area (m²)</label>
+        <input id="filter_area_min_rent" type="number" value="0" min="0" style="width:100%;padding:0.4rem;border:1px solid rgba(255,255,255,0.1);border-radius:4px;background:rgba(255,255,255,0.02);color:#e6eef8;font-size:13px" />
+      </div>
+      <div style="display:flex;align-items:flex-end;gap:8px">
+        <label style="font-size:13px;flex:1">
+          <input id="filter_pets_rent" type="checkbox" /> Pets allowed
+        </label>
+      </div>
+      <div style="display:flex;align-items:flex-end;gap:8px">
+        <label style="font-size:13px;flex:1">
+          <input id="filter_furnished_rent" type="checkbox" /> Furnished
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <div class="result" id="result" style="display:none"></div>
+  <div id="meta" style="margin-top:0.5rem;color:#666;font-size:0.9rem"></div>
+  <div id="listings" style="margin-top:1rem"></div>
+  </div> <!-- .app -->
+
+    <!-- Background music controller -->
+    <div id="music-control" style="position:fixed;right:14px;bottom:14px;z-index:9999;background:rgba(255,255,255,0.85);padding:8px;border-radius:10px;box-shadow:0 2px 8px rgba(0,0,0,0.12);display:flex;gap:8px;align-items:center">
+      <button id="music-toggle" aria-label="Play music" style="border:none;background:#4caf50;color:white;padding:8px 10px;border-radius:6px;cursor:pointer">Play</button>
+      <label style="font-size:13px;color:#333;margin:0">Background music</label>
+      <a id="music-fallback" href="https://www.youtube.com/results?search_query=relaxing+instrumental+music" target="_blank" style="margin-left:8px;display:none;font-size:13px;color:#222;text-decoration:none">Open relaxing music</a>
+    </div>
+
+    <audio id="bg-music" src="/music" preload="none" loop></audio>
+    <!-- Image modal -->
+    <div id="img-modal" class="modal" aria-hidden="true">
+      <button class="close" id="modal-close">✕</button>
+      <div class="frame"><img id="modal-img" src="" alt=""/></div>
+    </div>
+
+    <!-- Login / Register Modal -->
+    <div id="auth-modal" class="modal" aria-hidden="true">
+      <div class="frame" style="background:#071125;padding:18px;border-radius:12px;color:#fff;max-width:420px;">
+        <button class="close" id="auth-close">✕</button>
+        <h3 id="auth-title">Login or Register</h3>
+        <div style="margin-top:8px">
+          <label>Username</label>
+          <input id="auth-username" type="text" style="width:100%;padding:8px;border-radius:6px;border:1px solid #234;background:transparent;color:#fff" />
+          <label style="margin-top:6px">Password</label>
+          <input id="auth-password" type="password" style="width:100%;padding:8px;border-radius:6px;border:1px solid #234;background:transparent;color:#fff" />
+          <div style="display:flex;gap:8px;margin-top:12px">
+            <button id="auth-login" class="listing-card-btn">Login</button>
+            <button id="auth-register" class="listing-card-btn" style="background:#ff9800">Register</button>
+          </div>
+          <div id="auth-msg" style="margin-top:8px;color:#f88"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Add listing modal -->
+    <div id="add-modal" class="modal" aria-hidden="true">
+      <div class="frame" style="background:#071125;padding:18px;border-radius:12px;color:#fff;max-width:560px;">
+        <button class="close" id="add-close">✕</button>
+        <h3>Add a Listing</h3>
+        <div style="max-height:60vh;overflow:auto;padding-right:6px">
+          <label>Title</label>
+          <input id="add-title" type="text" style="width:100%;padding:8px;margin-bottom:6px" />
+          <label>Type</label>
+          <select id="add-type" style="width:100%;padding:8px;margin-bottom:6px"><option value="buy">Buy</option><option value="rent">Rent</option></select>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+            <div>
+              <label>Price (for sale)</label>
+              <input id="add-price" type="number" style="width:100%;padding:8px" />
+            </div>
+            <div>
+              <label>Rent price (monthly)</label>
+              <input id="add-rent-price" type="number" style="width:100%;padding:8px" />
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px">
+            <div>
+              <label>Bedrooms</label>
+              <input id="add-beds" type="number" value="1" style="width:100%;padding:8px" />
+            </div>
+            <div>
+              <label>Bathrooms</label>
+              <input id="add-baths" type="number" value="1" style="width:100%;padding:8px" />
+            </div>
+          </div>
+          <label>Area (m²)</label>
+          <input id="add-area" type="number" value="50" style="width:100%;padding:8px;margin-top:6px" />
+          <label>Description</label>
+          <textarea id="add-desc" style="width:100%;padding:8px;margin-top:6px;height:80px"></textarea>
+          <label style="margin-top:6px">Images (optional)</label>
+          <input id="add-images" type="file" accept="image/*" multiple style="width:100%;padding:8px;margin-top:6px" />
+          <div id="add-preview" style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap"></div>
+          <div id="upload-progress" style="height:10px;background:#222;border-radius:6px;overflow:hidden;margin-top:8px;display:none">
+            <div id="upload-progress-bar" style="height:100%;background:#06b6d4;width:0%"></div>
+          </div>
+
+          <div style="margin-top:8px;display:flex;gap:8px">
+            <button id="add-submit" class="listing-card-btn">Submit Listing</button>
+            <button id="add-cancel" class="listing-card-btn" style="background:#444">Cancel</button>
+          </div>
+          <div id="add-msg" style="margin-top:8px;color:#f88"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- My Listings Modal -->
+    <div id="my-modal" class="modal" aria-hidden="true">
+      <div class="frame" style="background:#071125;padding:18px;border-radius:12px;color:#fff;max-width:800px;">
+        <button class="close" id="my-close">✕</button>
+        <h3>My Listings</h3>
+        <div id="my-listings-container" style="max-height:60vh;overflow:auto;padding-right:6px"></div>
+      </div>
+    </div>
+
+    <script>
+      // Animated background: connected node network with subtle parallax
+      ;(function(){
+        const canvas = document.getElementById('bg-canvas')
+        const ctx = canvas.getContext('2d')
+        let W = canvas.width = window.innerWidth
+        let H = canvas.height = window.innerHeight
+
+        const config = {
+          nodes: Math.max(18, Math.floor((W*H)/140000)),
+          maxDist: 160,
+          nodeRadius: 2.2,
+          speed: 0.15,
+          colors: ['#7dd3fc','#c7f9cc','#ffd6a5']
+        }
+
+        let nodes = []
+
+        function rand(a,b){return Math.random()*(b-a)+a}
+
+        function makeNodes(){
+          nodes = []
+          W = canvas.width = window.innerWidth
+          H = canvas.height = window.innerHeight
+          for(let i=0;i<config.nodes;i++){
+            nodes.push({
+              x: rand(0,W),
+              y: rand(0,H),
+              vx: rand(-config.speed, config.speed),
+              vy: rand(-config.speed, config.speed),
+              r: rand(config.nodeRadius*0.6, config.nodeRadius*1.6),
+              color: config.colors[i % config.colors.length]
+            })
+          }
+        }
+
+        let mouse = {x: W/2, y: H/2}
+        window.addEventListener('mousemove', (e)=>{mouse.x = e.clientX; mouse.y = e.clientY})
+        window.addEventListener('touchmove', (e)=>{ if(e.touches && e.touches[0]){mouse.x=e.touches[0].clientX;mouse.y=e.touches[0].clientY}})
+
+        function draw(){
+          ctx.clearRect(0,0,W,H)
+          // soft background gradient
+          const g = ctx.createLinearGradient(0,0,W,H)
+          g.addColorStop(0,'#020617')
+          g.addColorStop(1,'#071025')
+          ctx.fillStyle = g
+          ctx.fillRect(0,0,W,H)
+
+          // lines between nodes
+          for(let i=0;i<nodes.length;i++){
+            const a = nodes[i]
+            for(let j=i+1;j<nodes.length;j++){
+              const b = nodes[j]
+              const dx = a.x-b.x, dy = a.y-b.y
+              const d = Math.sqrt(dx*dx+dy*dy)
+              if(d < config.maxDist){
+                const alpha = (1 - d/config.maxDist) * 0.18
+                ctx.strokeStyle = 'rgba(60,120,200,'+alpha.toFixed(3)+')'
+                ctx.lineWidth = 1
+                ctx.beginPath()
+                ctx.moveTo(a.x, a.y)
+                ctx.lineTo(b.x, b.y)
+                ctx.stroke()
+              }
+            }
+          }
+
+          // draw nodes with slight parallax towards mouse
+          for(const p of nodes){
+            p.x += p.vx; p.y += p.vy
+            if(p.x < -10) p.x = W + 10
+            if(p.x > W + 10) p.x = -10
+            if(p.y < -10) p.y = H + 10
+            if(p.y > H + 10) p.y = -10
+
+            // parallax
+            const px = p.x + (mouse.x - W/2)*0.02
+            const py = p.y + (mouse.y - H/2)*0.02
+
+            ctx.beginPath()
+            const grad = ctx.createRadialGradient(px,py,0,px,py,p.r*4)
+            grad.addColorStop(0, 'rgba(255,255,255,0.95)')
+            grad.addColorStop(0.2, p.color)
+            grad.addColorStop(1, 'rgba(255,255,255,0)')
+            ctx.fillStyle = grad
+            ctx.arc(px,py,p.r,0,Math.PI*2)
+            ctx.fill()
+          }
+        }
+
+        let raf
+        function loop(){ draw(); raf = requestAnimationFrame(loop) }
+        window.addEventListener('resize', ()=>{ cancelAnimationFrame(raf); makeNodes(); loop() })
+
+        // accessibility: respect reduced motion
+        const mq = window.matchMedia('(prefers-reduced-motion: reduce)')
+        if(mq && mq.matches){ canvas.style.opacity = '0.85' }
+
+        makeNodes(); loop();
+      })();
+
+      // Music control logic: check whether /music is available; if not show fallback link
+      (function(){
+        const btn = document.getElementById('music-toggle')
+        const audio = document.getElementById('bg-music')
+        const fallback = document.getElementById('music-fallback')
+        let playing = false
+
+        // Probe the /music endpoint with HEAD to detect availability
+        fetch('/music', {method: 'HEAD'}).then(r => {
+          if (r.ok) {
+            // available, keep the control visible
+            btn.style.display = 'inline-block'
+            fallback.style.display = 'none'
+          } else {
+            // hide the button and show fallback link
+            btn.style.display = 'none'
+            fallback.style.display = 'inline-block'
+          }
+        }).catch(_ => {
+          btn.style.display = 'none'
+          fallback.style.display = 'inline-block'
+        })
+
+        btn.addEventListener('click', async ()=>{
+          try{
+            if(!playing){
+              await audio.play()
+              playing = true
+              btn.textContent = 'Pause'
+              btn.setAttribute('aria-label','Pause music')
+            } else {
+              audio.pause()
+              playing = false
+              btn.textContent = 'Play'
+              btn.setAttribute('aria-label','Play music')
+            }
+          }catch(err){
+            // autoplay or loading may fail; show user-friendly fallback
+            console.warn('Audio play failed', err)
+            alert('Unable to play background music. Click "Open relaxing music" to open an external playlist.')
+            btn.style.display = 'none'
+            fallback.style.display = 'inline-block'
+          }
+        })
+      })();
+
+      // Rotating headlines / tips
+      (function(){
+        const rot = document.getElementById('rotator')
+        const phrases = [
+      'Click "Show matching listings" to see sample photos for matching homes.',
+      'Run model_train.py to train a model for better estimates.',
+      'Enable RapidAPI integration to fetch real listings from a provider.'
+        ]
+        let idx = 0
+        function tick(){ rot.textContent = phrases[idx]; idx = (idx+1)%phrases.length }
+        tick()
+        setInterval(tick, 4500)
+      })();
+
+      // Image modal logic
+      (function(){
+        const modal = document.getElementById('img-modal')
+        const modalImg = document.getElementById('modal-img')
+        const closeBtn = document.getElementById('modal-close')
+        function open(src){ modalImg.src = src; modal.classList.add('open'); modal.setAttribute('aria-hidden','false') }
+        function close(){ modal.classList.remove('open'); modal.setAttribute('aria-hidden','true'); modalImg.src = '' }
+        closeBtn.addEventListener('click', close)
+        modal.addEventListener('click', (e)=>{ if(e.target === modal) close() })
+        document.addEventListener('keydown', (e)=>{ if(e.key === 'Escape') close() })
+        // delegate image clicks
+        document.getElementById('listings').addEventListener('click', (e)=>{
+          const img = e.target.closest('img.listing-img')
+          if(img) open(img.getAttribute('data-src'))
+        })
+      })();
+
+      // Property Type Toggle
+      let propertyType = 'buy'
+      const typeBuyBtn = document.getElementById('type_buy')
+      const typeRentBtn = document.getElementById('type_rent')
+      const filterBuySection = document.getElementById('filter_buy')
+      const filterRentSection = document.getElementById('filter_rent')
+      
+      function updateTypeButtons() {
+        if (propertyType === 'buy') {
+          typeBuyBtn.style.background = '#06b6d4'
+          typeBuyBtn.style.color = 'white'
+          typeRentBtn.style.background = 'rgba(255,255,255,0.1)'
+          typeRentBtn.style.color = '#e6eef8'
+          filterBuySection.style.display = 'block'
+          filterRentSection.style.display = 'none'
+        } else {
+          typeRentBtn.style.background = '#06b6d4'
+          typeRentBtn.style.color = 'white'
+          typeBuyBtn.style.background = 'rgba(255,255,255,0.1)'
+          typeBuyBtn.style.color = '#e6eef8'
+          filterBuySection.style.display = 'none'
+          filterRentSection.style.display = 'block'
+        }
+      }
+      
+      typeBuyBtn.addEventListener('click', () => {
+        propertyType = 'buy'
+        updateTypeButtons()
+        // Refresh listings for the selected type
+        const searchBtnEl = document.getElementById('search_listings')
+        if (searchBtnEl) searchBtnEl.click()
+      })
+      
+      typeRentBtn.addEventListener('click', () => {
+        propertyType = 'rent'
+        updateTypeButtons()
+        // Refresh listings for the selected type
+        const searchBtnEl2 = document.getElementById('search_listings')
+        if (searchBtnEl2) searchBtnEl2.click()
+      })
+
+      // --- Authentication UI handlers ---
+      const authModal = document.getElementById('auth-modal')
+      const authClose = document.getElementById('auth-close')
+      const btnLogin = document.getElementById('btn-login')
+      const btnLogout = document.getElementById('btn-logout')
+      const btnAdd = document.getElementById('btn-add-listing')
+
+      function openModal(el){ el.classList.add('open'); el.setAttribute('aria-hidden','false') }
+      function closeModal(el){ el.classList.remove('open'); el.setAttribute('aria-hidden','true') }
+
+      btnLogin.addEventListener('click', ()=> openModal(authModal))
+      authClose.addEventListener('click', ()=> closeModal(authModal))
+
+      // auth actions
+      async function postJSON(url, data){
+        const r = await fetch(url, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
+        return r
+      }
+
+      document.getElementById('auth-login').addEventListener('click', async ()=>{
+        const u = document.getElementById('auth-username').value
+        const p = document.getElementById('auth-password').value
+        const resp = await postJSON('/login', {username:u,password:p})
+        const msg = document.getElementById('auth-msg')
+        if(resp.ok){ const j = await resp.json(); msg.style.color = '#8f8'; msg.textContent = 'Logged in as '+j.username; closeModal(authModal); btnLogin.style.display='none'; btnLogout.style.display='inline-block'; btnAdd.style.display='inline-block'; }
+        else { const j = await resp.json().catch(()=>({error:'unknown'})); msg.style.color='#f88'; msg.textContent = j.error || 'Login failed' }
+      })
+
+      document.getElementById('auth-register').addEventListener('click', async ()=>{
+        const u = document.getElementById('auth-username').value
+        const p = document.getElementById('auth-password').value
+        const resp = await postJSON('/register', {username:u,password:p})
+        const msg = document.getElementById('auth-msg')
+        if(resp.ok){ const j = await resp.json(); msg.style.color = '#8f8'; msg.textContent = 'Registered and logged in as '+j.username; closeModal(authModal); btnLogin.style.display='none'; btnLogout.style.display='inline-block'; btnAdd.style.display='inline-block'; }
+        else { const j = await resp.json().catch(()=>({error:'unknown'})); msg.style.color='#f88'; msg.textContent = j.error || 'Register failed' }
+      })
+
+      btnLogout.addEventListener('click', async ()=>{
+        await fetch('/logout', {method:'POST'})
+        btnLogin.style.display='inline-block'; btnLogout.style.display='none'; btnAdd.style.display='none';
+      })
+
+      // Add listing modal handlers
+      const addModal = document.getElementById('add-modal')
+      const addClose = document.getElementById('add-close')
+      document.getElementById('btn-add-listing').addEventListener('click', ()=>{ 
+        // prepare add form for new listing
+        editingListing = null
+        document.getElementById('add-preview').innerHTML = ''
+        openModal(addModal)
+      })
+      addClose.addEventListener('click', ()=> closeModal(addModal))
+      document.getElementById('add-cancel').addEventListener('click', ()=>{ editingListing = null; document.getElementById('add-preview').innerHTML=''; closeModal(addModal) })
+
+      // helper: show toast
+      function showToast(text, ok=true){
+        const t = document.getElementById('toast') || (()=>{
+          const el = document.createElement('div'); el.id='toast'; el.style.position='fixed'; el.style.right='18px'; el.style.top='18px'; el.style.zIndex='20000'; el.style.display='none'; el.style.padding='10px 14px'; el.style.borderRadius='8px'; el.style.background='#062c33'; el.style.color='#dff'; el.style.boxShadow='0 6px 20px rgba(0,0,0,0.4)'; document.body.appendChild(el); return el; })()
+        t.textContent = text; t.style.display = 'block'; t.style.background = ok ? '#062c33' : '#4b1b1b';
+        setTimeout(()=>{ t.style.display='none' }, 3000)
+      }
+
+      // upload file with XHR to get progress events
+      function uploadFileXHR(file, onProgress){
+        return new Promise((resolve,reject)=>{
+          const xhr = new XMLHttpRequest()
+          const url = '/upload_image'
+          const fd = new FormData()
+          fd.append('file', file)
+          xhr.open('POST', url, true)
+          xhr.upload.onprogress = function(e){ if(e.lengthComputable && typeof onProgress === 'function'){ onProgress(e.loaded, e.total) } }
+          xhr.onload = function(){
+            try{ const jr = JSON.parse(xhr.responseText); if(xhr.status>=200 && xhr.status<300 && jr && jr.status === 'ok') resolve(jr.url); else reject(jr || new Error('Upload failed')) }catch(err){ reject(err) }
+          }
+          xhr.onerror = function(){ reject(new Error('Network error')) }
+          xhr.send(fd)
+        })
+      }
+
+      // preview selected images with per-file UI and removable list
+      document.getElementById('add-images').addEventListener('change', (ev)=>{
+        selectedFiles = Array.from(ev.target.files || [])
+        const preview = document.getElementById('add-preview')
+        preview.innerHTML = ''
+        selectedFiles.forEach((f, idx) => {
+          const item = document.createElement('div')
+          item.className = 'preview-item'
+          item.setAttribute('data-idx', idx)
+          const img = document.createElement('img')
+          const remove = document.createElement('div')
+          remove.className = 'preview-remove'
+          remove.textContent = '✕'
+          remove.title = 'Remove'
+          remove.addEventListener('click', ()=>{
+            selectedFiles.splice(idx,1)
+            // rebuild preview
+            document.getElementById('add-preview').innerHTML = ''
+            selectedFiles.forEach((f2,i2)=>{
+              const it = document.createElement('div')
+              it.className = 'preview-item'
+              it.setAttribute('data-idx', i2)
+              const im = document.createElement('img')
+              im.style.width='80px'; im.style.height='60px'; im.style.objectFit='cover'; im.style.borderRadius='6px'
+              const fr2 = new FileReader(); fr2.onload = function(){ im.src = fr2.result }
+              fr2.readAsDataURL(f2)
+              const rem2 = document.createElement('div'); rem2.className='preview-remove'; rem2.textContent='✕'; rem2.addEventListener('click', ()=>{ selectedFiles.splice(i2,1); document.getElementById('add-images').value=''; document.getElementById('add-preview').removeChild(it); })
+              const pr = document.createElement('div'); pr.className='preview-progress'; pr.innerHTML='<div style="width:0%"></div>'
+              it.appendChild(im); it.appendChild(rem2); it.appendChild(pr)
+              document.getElementById('add-preview').appendChild(it)
+            })
+            document.getElementById('add-images').value = ''
+          })
+          const pr = document.createElement('div')
+          pr.className = 'preview-progress'
+          pr.innerHTML = '<div style="width:0%"></div>'
+          item.appendChild(img)
+          item.appendChild(remove)
+          item.appendChild(pr)
+          preview.appendChild(item)
+          const fr = new FileReader()
+          fr.onload = function(){ img.src = fr.result }
+          fr.readAsDataURL(f)
+        })
+      })
+
+      document.getElementById('add-submit').addEventListener('click', async ()=>{
+        const title = document.getElementById('add-title').value.trim()
+        const type = document.getElementById('add-type').value
+        const price = Number(document.getElementById('add-price').value) || 0
+        const rent_price = Number(document.getElementById('add-rent-price').value) || 0
+        const bedrooms = Number(document.getElementById('add-beds').value) || 0
+        const bathrooms = Number(document.getElementById('add-baths').value) || 0
+        const area_sqm = Number(document.getElementById('add-area').value) || 0
+        const description = document.getElementById('add-desc').value
+        const files = Array.from(selectedFiles || [])
+        const msg = document.getElementById('add-msg')
+        const progressWrap = document.getElementById('upload-progress')
+        const progressBar = document.getElementById('upload-progress-bar')
+        msg.style.color = '#f88'
+
+        // Client-side validation
+        if (!title) { msg.textContent = 'Title required'; return }
+        if (type === 'buy' && price <= 0) { msg.textContent = 'Price required for buy listings'; return }
+        if (type === 'rent' && rent_price <= 0) { msg.textContent = 'Rent required for rental listings'; return }
+        if (bedrooms <= 0) { msg.textContent = 'Bedrooms must be at least 1'; return }
+        if (bathrooms <= 0) { msg.textContent = 'Bathrooms must be at least 1'; return }
+
+        // disable buttons
+        const submitBtn = document.getElementById('add-submit')
+        const cancelBtn = document.getElementById('add-cancel')
+        submitBtn.disabled = true; cancelBtn.disabled = true
+
+        // upload files with progress
+        let uploadedUrls = []
+        try{
+          if(files.length > 0){
+            progressWrap.style.display = 'block'
+            const totalBytes = files.reduce((s,f)=>s+f.size,0)
+            let uploadedSoFar = 0
+            for (let idx = 0; idx < files.length; idx++){
+              const f = files[idx]
+              // per-file preview progress element
+              const previewItem = document.querySelector(`#add-preview .preview-item[data-idx=\"${idx}\"]`)
+              const perBar = previewItem ? previewItem.querySelector('.preview-progress > div') : null
+              await uploadFileXHR(f, (loaded, total)=>{
+                // per-file percent
+                const p = Math.round((loaded/total) * 100)
+                if(perBar) perBar.style.width = p + '%'
+                // overall percent
+                const percent = Math.round(((uploadedSoFar + loaded) / totalBytes) * 100)
+                progressBar.style.width = percent + '%'
+              }).then(url => { uploadedUrls.push(url); uploadedSoFar += f.size })
+            }
+            progressBar.style.width = '100%'
+          }
+
+          // decide between create vs edit
+          if(typeof editingListing === 'object' && editingListing){
+            // editing: append new images to existing ones
+            const image_urls = (editingListing.image_urls||[]).concat(uploadedUrls)
+            // include `type` so server can update property type if changed
+            const body = { id: editingListing.id, title, type, price, rent_price, bedrooms, bathrooms, area_sqm, description, image_urls }
+            const resp = await postJSON('/edit_listing', body)
+            if(resp.ok){ await resp.json(); showToast('Listing updated'); closeModal(addModal); await loadMyListings(); document.getElementById('search_listings').click(); editingListing = null }
+            else { const j = await resp.json().catch(()=>({error:'unknown'})); throw new Error(j.error || 'Edit failed') }
+          } else {
+            // send `type` to match server expectation
+            const body = { title, type: type, price, rent_price, bedrooms, bathrooms, area_sqm, description, image_urls: uploadedUrls }
+            const resp = await postJSON('/submit_listing', body)
+            if(resp.ok){ await resp.json(); showToast('Listing submitted'); closeModal(addModal); document.getElementById('search_listings').click(); }
+            else { const j = await resp.json().catch(()=>({error:'unknown'})); throw new Error(j.error || 'Submit failed') }
+          }
+
+          // reset form
+          document.getElementById('add-title').value = ''
+          document.getElementById('add-price').value = ''
+          document.getElementById('add-rent-price').value = ''
+          document.getElementById('add-beds').value = '1'
+          document.getElementById('add-baths').value = '1'
+          document.getElementById('add-area').value = ''
+          document.getElementById('add-desc').value = ''
+          document.getElementById('add-images').value = ''
+          document.getElementById('add-preview').innerHTML = ''
+          progressBar.style.width = '0%'; progressWrap.style.display = 'none'
+        }catch(err){
+          showToast('Error: '+(err.message||err), false)
+        }finally{
+          submitBtn.disabled = false; cancelBtn.disabled = false
+          editingListing = null
+        }
+      })
+
+      // On load, check session by calling /my_listings (safe) to determine if logged in
+      (async function(){
+        try{
+          const r = await fetch('/my_listings')
+          if(r.ok){ btnLogin.style.display='none'; btnLogout.style.display='inline-block'; btnAdd.style.display='inline-block' }
+        }catch(e){}
+      })()
+
+      const btn = document.getElementById('predict')
+      const res = document.getElementById('result')
+      btn.addEventListener('click', async ()=>{
+        res.style.display = 'block'
+        res.textContent = 'Processing...'
+        
+        // Handle Rent mode separately
+        if(propertyType === 'rent') {
+          res.innerHTML = `<strong>📍 Rental Properties</strong><br/><p>Use <strong>"Show matching listings"</strong> to browse available rental properties in your price range.</p><p style="color:#999;font-size:0.9em">We have 9 affordable rental properties ranging from <strong>$500 to $800 per month</strong>.</p>`
+          document.getElementById('meta').textContent = ''
+          return
+        }
+
+        const payload = {
+          area_sqm: Number(document.getElementById('area').value),
+          bedrooms: Number(document.getElementById('beds').value),
+          bathrooms: Number(document.getElementById('baths').value),
+          location_score: Number(document.getElementById('loc').value)
+        }
+
+        try{
+          const r = await fetch('/predict', {
+            method: 'POST',
+            headers: {'Content-Type':'application/json'},
+            body: JSON.stringify(payload)
+          })
+          if(!r.ok) throw new Error('Server returned an error')
+          const j = await r.json()
+          const method = j.method || 'heuristic'
+          res.innerHTML = `<strong>💰 Purchase Price Estimate:</strong> $${j.estimate.toLocaleString()}<br/><strong>Range (P10 - P90):</strong> $${j.lower.toLocaleString()} - $${j.upper.toLocaleString()} <br/><small>${j.units || ''} • ${method}</small>`
+          // small visual bar
+          const min = j.lower
+          const max = j.upper
+          const value = j.estimate
+          const width = 100
+          const pct = Math.round(((value - min) / (max - min || 1)) * width)
+          const bar = `<div style="background:#eee;border-radius:6px;height:12px;margin-top:6px;overflow:hidden"><div style="height:12px;background:#4caf50;width:${Math.min(Math.max(pct,0),width)}%"></div></div>`
+          res.innerHTML += bar
+          document.getElementById('meta').textContent = 'Note: If no model is present, a heuristic estimate is used. Train the model for better results.'
+        }catch(err){
+          res.textContent = 'Error: ' + err.message
+        }
+      })
+
+      const searchBtn = document.getElementById('search_listings')
+      searchBtn.addEventListener('click', async ()=>{
+        const payload = {
+          area_sqm: Number(document.getElementById('area').value),
+          bedrooms: Number(document.getElementById('beds').value),
+          bathrooms: Number(document.getElementById('baths').value),
+          location_score: Number(document.getElementById('loc').value)
+        }
+        const listingsDiv = document.getElementById('listings')
+        listingsDiv.innerHTML = 'Searching...'
+        try{
+          // First, get the price estimate to determine the price range
+          const estimateResp = await fetch('/predict', {
+            method: 'POST',
+            headers: {'Content-Type':'application/json'},
+            body: JSON.stringify(payload)
+          })
+          let estimateLower = 0
+          let estimateUpper = 999999999
+          if (estimateResp.ok) {
+            const est = await estimateResp.json()
+            estimateLower = est.lower || 0
+            estimateUpper = est.upper || 999999999
+          }
+          
+          // Now search for listings
+          const r = await fetch('/search_listings', {
+            method: 'POST',
+            headers: {'Content-Type':'application/json'},
+            body: JSON.stringify(payload)
+          })
+          if(!r.ok) throw new Error('Server returned an error')
+          const j = await r.json()
+          if(!j.listings || j.listings.length === 0){
+            listingsDiv.innerHTML = '<em>No matching listings found.</em>'
+            return
+          }
+          
+          // Apply client-side filters based on property type
+          let maxPrice, minPrice, minBeds, minBaths, minArea, petsRequired, furnishedRequired
+          
+          if (propertyType === 'buy') {
+            maxPrice = Number(document.getElementById('filter_price_max_buy').value)
+            minPrice = Number(document.getElementById('filter_price_min_buy').value)
+            minBeds = Number(document.getElementById('filter_beds_min').value)
+            minBaths = Number(document.getElementById('filter_baths_min').value)
+            minArea = Number(document.getElementById('filter_area_min').value)
+            petsRequired = document.getElementById('filter_pets').checked
+            furnishedRequired = document.getElementById('filter_furnished').checked
+          } else {
+            maxPrice = Number(document.getElementById('filter_rent_max').value)
+            minPrice = Number(document.getElementById('filter_rent_min').value)
+            minBeds = Number(document.getElementById('filter_beds_min_rent').value)
+            minBaths = Number(document.getElementById('filter_baths_min_rent').value)
+            minArea = Number(document.getElementById('filter_area_min_rent').value)
+            petsRequired = document.getElementById('filter_pets_rent').checked
+            furnishedRequired = document.getElementById('filter_furnished_rent').checked
+          }
+          
+          let filtered = j.listings.filter(l => {
+            // Filter by property type (support older `property_type` field too)
+            const ltype = l.type || l.property_type || 'buy'
+            if (ltype !== propertyType) return false
+            
+            // For buy listings: filter by estimated price range and price inputs
+            if (propertyType === 'buy') {
+              if (l.price && (l.price < estimateLower * 0.88 || l.price > estimateUpper * 1.12)) return false
+              if (l.price && l.price > maxPrice) return false
+              if (l.price && l.price < minPrice) return false
+            }
+            // For rent listings: filter by rent price range
+            else if (propertyType === 'rent') {
+              if (l.rent_price && l.rent_price > maxPrice) return false
+              if (l.rent_price && l.rent_price < minPrice) return false
+            }
+            
+            if (l.bedrooms < minBeds) return false
+            if (l.bathrooms < minBaths) return false
+            if (l.area_sqm < minArea) return false
+            if (petsRequired && !l.pets_allowed) return false
+            if (furnishedRequired && !l.furnished) return false
+            return true
+          })
+          
+          if (filtered.length === 0) {
+            listingsDiv.innerHTML = '<em>No listings match your filters.</em>'
+            return
+          }
+          
+          // build results
+          const html = filtered.map((l, idx) => {
+            const mainImg = (l.image_urls && l.image_urls[0]) || 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="200" height="140"%3E%3Crect fill="%231a1a2e" width="200" height="140"/%3E%3C/svg%3E'
+            
+            // Display price or rent price based on type
+            let priceText = ''
+            if (propertyType === 'rent' && l.rent_price) {
+              priceText = '$' + l.rent_price.toLocaleString() + '/mo'
+            } else if (propertyType === 'buy' && l.price) {
+              priceText = '$' + l.price.toLocaleString()
+            } else {
+              priceText = '—'
+            }
+            
+            // Badges for pets and furnished
+            const petsBadge = l.pets_allowed ? '<span class="listing-badge">Pets OK</span>' : ''
+            const furnishedBadge = l.furnished ? '<span class="listing-badge furnished">Furnished</span>' : ''
+            const badges = petsBadge + furnishedBadge
+            
+            // Compact features display
+            const features = []
+            if (l.flooring) features.push(`Floor: ${l.flooring}`)
+            if (l.parking) features.push(`Park: ${l.parking}`)
+            if (l.property_tax_yearly) features.push(`Tax: $${l.property_tax_yearly}`)
+            if (l.utilities_average) features.push(`Utils: $${l.utilities_average}/mo`)
+            const featuresStr = features.slice(0, 2).join(' • ')
+            
+            return `
+              <div class="listing-card fade-in">
+                <img src="${mainImg}" class="listing-card-image" data-idx="${idx}" data-src="${mainImg}" alt="${l.title}"/>
+                <div class="listing-card-content">
+                  <div>
+                    <h3 class="listing-card-title">${l.title}</h3>
+                    <div class="listing-card-price">${priceText}</div>
+                    <div class="listing-card-specs">
+                      <span>${l.bedrooms}🛏</span>
+                      <span>${l.bathrooms}🚿</span>
+                      <span>${l.area_sqm}m²</span>
+                      <span>Loc:${l.location_score || '—'}</span>
+                    </div>
+                    ${badges ? `<div class="listing-card-badges">${badges}</div>` : ''}
+                    ${l.description ? `<div class="listing-card-desc">${l.description.substring(0, 80)}</div>` : ''}
+                    ${featuresStr ? `<div class="listing-card-features">${featuresStr}</div>` : ''}
+                  </div>
+                  <a class="listing-card-btn" href="/listing/${l.id}" target="_self">View</a>
+                </div>
+              </div>
+            `
+          }).join('\n')
+          listingsDiv.innerHTML = html
+        }catch(err){
+          listingsDiv.textContent = 'Error: ' + err.message
+        }
+      })
+
+      // --- My Listings view (fetch, render, edit, delete) ---
+      const btnMy = document.getElementById('btn-my-listings')
+      const myModal = document.getElementById('my-modal')
+      const myClose = document.getElementById('my-close')
+      btnMy && btnMy.addEventListener('click', async ()=>{
+        openModal(myModal)
+        await loadMyListings()
+      })
+      myClose && myClose.addEventListener('click', ()=> closeModal(myModal))
+
+      // global state for editing
+      let editingListing = null
+      let selectedFiles = []
+
+      async function loadMyListings(){
+        const container = document.getElementById('my-listings-container')
+        container.innerHTML = 'Loading your listings...'
+        try{
+          const r = await fetch('/my_listings')
+          if(!r.ok) throw new Error('Not authorized or server error')
+          const j = await r.json()
+          const list = j.listings || []
+          if(list.length === 0){ container.innerHTML = '<em>No listings yet.</em>'; return }
+          container.innerHTML = ''
+          list.forEach(l => {
+            const el = document.createElement('div')
+            el.style.border = '1px solid rgba(255,255,255,0.06)'
+            el.style.padding = '10px'
+            el.style.marginBottom = '8px'
+            el.style.borderRadius = '8px'
+            el.style.background = 'rgba(255,255,255,0.02)'
+
+            el.innerHTML = `
+              <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">
+                <div style="flex:1">
+                  <strong>${escapeHtml(l.title || 'Untitled')}</strong>
+                  <div style="color:#a8b5d1;margin-top:6px">Type: ${l.type || l.property_type || '—'} • ${l.bedrooms}🛏 • ${l.bathrooms}🚿 • ${l.area_sqm || 0}m²</div>
+                  <div style="margin-top:6px;color:#ccc">${escapeHtml((l.description||'').substring(0,180))}</div>
+                </div>
+                <div style="display:flex;flex-direction:column;gap:6px">
+                  <button class="listing-card-btn" data-id="${l.id}" data-action="edit">Edit</button>
+                  <button class="listing-card-btn" style="background:#e74c3c" data-id="${l.id}" data-action="delete">Delete</button>
+                </div>
+              </div>
+            `
+            container.appendChild(el)
+          })
+
+          // attach handlers
+          container.querySelectorAll('button[data-action]').forEach(btn => {
+            btn.addEventListener('click', async (ev)=>{
+              const id = btn.getAttribute('data-id')
+              const action = btn.getAttribute('data-action')
+              if(action === 'delete'){
+                if(!confirm('Delete this listing?')) return
+                try{
+                  const resp = await postJSON('/delete_listing', {id})
+                  if(resp.ok){ await resp.json(); await loadMyListings(); document.getElementById('search_listings').click(); showToast('Listing deleted') }
+                  else { const j = await resp.json().catch(()=>({error:'unknown'})); showToast('Delete failed: '+(j.error||'unknown'), false) }
+                }catch(err){ showToast('Delete error: '+err.message, false) }
+              } else if(action === 'edit'){
+                // open add modal and prefill fields for editing
+                editingListing = list.find(x => x.id === id)
+                if(!editingListing) { showToast('Listing not found', false); return }
+                // prefill add modal
+                document.getElementById('add-title').value = editingListing.title || ''
+                document.getElementById('add-type').value = editingListing.type || editingListing.property_type || 'buy'
+                document.getElementById('add-price').value = editingListing.price || ''
+                document.getElementById('add-rent-price').value = editingListing.rent_price || ''
+                document.getElementById('add-beds').value = editingListing.bedrooms || 1
+                document.getElementById('add-baths').value = editingListing.bathrooms || 1
+                document.getElementById('add-area').value = editingListing.area_sqm || ''
+                document.getElementById('add-desc').value = editingListing.description || ''
+                // show existing images in preview
+                const preview = document.getElementById('add-preview')
+                preview.innerHTML = ''
+                (editingListing.image_urls||[]).forEach((u, i) => {
+                  const item = document.createElement('div')
+                  item.className = 'preview-item'
+                  item.style.marginRight = '6px'
+                  const img = document.createElement('img')
+                  img.src = u
+                  img.style.width = '80px'
+                  img.style.height = '60px'
+                  img.style.objectFit = 'cover'
+                  img.style.borderRadius = '6px'
+                  const rem = document.createElement('div')
+                  rem.className = 'preview-remove'
+                  rem.textContent = '✕'
+                  rem.title = 'Remove image'
+                  rem.addEventListener('click', ()=>{
+                    // remove from editingListing image array and DOM
+                    editingListing.image_urls.splice(i,1)
+                    item.remove()
+                  })
+                  item.appendChild(img)
+                  item.appendChild(rem)
+                  preview.appendChild(item)
+                })
+                openModal(addModal)
+              }
+            })
+          })
+
+        }catch(err){ container.innerHTML = 'Error: '+(err.message||err) }
+      }
+
+      // small helpers to avoid XSS when injecting user content
+      function escapeHtml(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') }
+      function escapeAttr(s){ return String(s||'').replace(/"/g,'&quot;').replace(/&/g,'&amp;') }
+    </script>
+  </body>
+</html>
